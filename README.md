@@ -112,6 +112,23 @@ Rp5 juta per bulan ke 18 saham di atas, deposito 5% sebelum pajak (4% bersih).
 
 Periode bergulir saling tumpang tindih, jadi bukti sebenarnya jauh lebih sedikit daripada jumlahnya.
 
+### Tambahan: BUMI dan PORT
+
+Hasil 18 saham di atas tetap berlaku. Di sini BUMI dan PORT ditambahkan menjadi 20 saham. Keduanya dihitung
+mulai 2018 karena PORT baru tercatat pada 2017. Tiap sel: CAGR (IRR untuk DCA) / penurunan terdalam
+(untuk DCA, terhadap total setoran).
+
+| 2018–2026 | 18 saham | 20 saham |
+|---|---|---|
+| Beli & tahan | 2,4% / -42,5% | 2,6% / -40,3% |
+| RSI | 0,9% / -34,5% | 1,4% / -31,4% |
+| Momentum | -2,4% / -51,2% | -6,6% / -55,3% |
+| DCA | 0,2% / -40,9% | 0,7% / -39,8% |
+
+Hasil PORT tidak realistis untuk modal besar: median nilai transaksi hariannya pada 2026 hanya sekitar
+Rp15 juta, sedangkan simulasi menganggap semua order terisi di harga pembukaan. BUMI pernah lama tertahan
+di Rp50, ketika saham sulit dijual.
+
 ## Asumsi
 
 - Sinyal dihitung saat penutupan dan dieksekusi di pembukaan hari bursa berikutnya.
@@ -122,6 +139,7 @@ Periode bergulir saling tumpang tindih, jadi bukti sebenarnya jauh lebih sedikit
 
 ## Keterbatasan
 
+- Order dianggap selalu terisi penuh; likuiditas saham tidak diperhitungkan.
 - Bunga deposito dianggap tetap sepanjang periode, padahal kenyataannya berubah-ubah.
 - Kas menganggur tidak berbunga. Ini merugikan strategi yang jarang berada di pasar.
 - Dividen pada beli & tahan tidak dibelikan saham lagi.
