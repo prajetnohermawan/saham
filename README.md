@@ -29,6 +29,11 @@ Semua opsi: `python -m backtest uji --help`.
 Ubah parameter dengan, misalnya, `--param cepat=10 lambat=50`. Strategi baru: tambahkan fungsi di
 `backtest/strategi.py` dan daftarkan di `STRATEGI`.
 
+Batas rugi dan lama pegang bisa dipasang pada semua strategi dengan `--stop-loss 10` (persen) dan
+`--maks-hari 40` (hari bursa). Keduanya dicek saat penutupan dan dieksekusi di pembukaan berikutnya,
+jadi rugi nyata bisa melebihi batas. Saham baru dibeli lagi setelah muncul sinyal baru. Beli & tahan
+sebagai pembanding tidak memakai batas ini.
+
 Data sendiri bisa ditaruh di `data/KODE.csv` dengan kolom `date,open,high,low,close,volume` dan
 `dividend` (opsional). Harga harus sudah disesuaikan untuk stock split, tetapi tidak untuk dividen.
 
@@ -45,6 +50,19 @@ Parameter `rsi_tren` dipilih dari 12 kombinasi pada 2015–2020 (Sharpe tertingg
 | Beli & tahan | 1,3% | -34,4% | 100% |
 
 Filter menurunkan drawdown, tetapi juga imbal hasil; tidak ada bukti bahwa ia lebih baik daripada `rsi` bawaan.
+
+### Uji stop loss pada RSI
+
+RSI bawaan, stop loss 10%, batas 40 hari; angka ditetapkan sebelum pengujian. Periode 2015–2026.
+Kelompok 3 belum pernah dipakai sebelumnya. Tiap sel: CAGR / drawdown maks.
+
+| Kelompok | RSI | + stop loss | + stop loss & batas hari | Beli & tahan |
+|---|---|---|---|---|
+| 1: BBCA BBRI BMRI TLKM ASII UNVR | 2,4% / -34,1% | 0,8% / -20,9% | 1,2% / -18,5% | 4,7% / -36,4% |
+| 2: ICBP KLBF INDF UNTR PGAS ANTM | 1,2% / -37,4% | -0,3% / -22,1% | -0,2% / -21,4% | 3,9% / -40,7% |
+| 3: BBNI SMGR INTP JSMR CPIN PTBA | -0,4% / -36,2% | -1,5% / -26,1% | -1,5% / -26,4% | 0,2% / -49,0% |
+
+Stop loss memangkas drawdown, tetapi menurunkan imbal hasil di ketiga kelompok.
 
 ## Asumsi
 

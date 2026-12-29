@@ -4,7 +4,7 @@ import pytest
 
 from backtest import strategi
 from backtest.data import baca_csv, urai_yahoo
-from backtest.mesin import Biaya, fraksi, gabung, jalankan
+from backtest.mesin import Batas, Biaya, fraksi, gabung, jalankan
 from backtest.metrik import hitung
 
 GRATIS = Biaya(beli=0, jual=0, slip_tick=0, pajak_dividen=0)
@@ -55,6 +55,35 @@ def test_suspensi_menunda_eksekusi():
     df = data([100, 100, 100, 90, 90], volume=[1, 1, 0, 1, 1])
     t = jalankan(df, target(df, [1, 0, 0, 0, 0]), 10_000, GRATIS).transaksi.iloc[0]
     assert t.tgl_jual == df.index[3]
+
+
+def test_stop_loss_dijual_esok_hari_dan_tidak_langsung_beli_lagi():
+    df = data([100, 100, 100, 85, 80, 80, 80, 80], [100, 100, 90, 85, 80, 80, 80, 80])
+    # Sinyal lama baru berakhir di hari ke-4, sinyal baru muncul di hari ke-5.
+    h = jalankan(df, target(df, [1, 1, 1, 1, 0, 1, 1, 1]), 10_000, GRATIS, Batas(stop_loss=0.10))
+    a, b = h.transaksi.iloc[0], h.transaksi.iloc[1]
+    assert (a.tgl_jual, a.harga_jual, a.alasan) == (df.index[3], 85, "stop loss")
+    assert b.tgl_beli == df.index[6]
+
+
+def test_stop_loss_menunggu_suspensi():
+    df = data([100, 100, 80, 80, 70], volume=[1, 1, 1, 0, 1])
+    t = jalankan(df, target(df, [1] * 5), 10_000, GRATIS, Batas(stop_loss=0.10)).transaksi.iloc[0]
+    assert (t.tgl_jual, t.harga_jual) == (df.index[4], 70)
+
+
+def test_stop_loss_memperhitungkan_dividen():
+    df = data([100, 100, 88, 88], dividend=[0, 0, 12, 0])
+    h = jalankan(df, target(df, [1] * 4), 10_000, GRATIS, Batas(stop_loss=0.10))
+    assert h.transaksi.iloc[0].status == "terbuka"
+
+
+def test_batas_hari():
+    df = data([100] * 6)
+    h = jalankan(df, target(df, [1] * 6), 10_000, GRATIS, Batas(maks_hari=2))
+    assert len(h.transaksi) == 1
+    t = h.transaksi.iloc[0]
+    assert (t.tgl_beli, t.tgl_jual, t.alasan) == (df.index[1], df.index[3], "batas hari")
 
 
 def test_dividen_hanya_untuk_pemegang_sebelum_ex_date():

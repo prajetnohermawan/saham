@@ -9,7 +9,7 @@ import pandas as pd
 
 from .data import baca_csv, unduh
 from .grafik import simpan
-from .mesin import Biaya, gabung, jalankan
+from .mesin import Batas, Biaya, gabung, jalankan
 from .metrik import hitung
 from .strategi import STRATEGI, beli_tahan
 
@@ -39,6 +39,7 @@ def uji(a) -> None:
     kode = [k.upper() for k in a.kode]
     param = parameter(a.param)
     biaya = Biaya(a.fee_beli / 100, a.fee_jual / 100, a.slip, a.pajak_dividen / 100)
+    batas = Batas(None if a.stop_loss is None else a.stop_loss / 100, a.maks_hari)
     jatah = a.modal / len(kode)
     strat, acuan = [], []
     for k in kode:
@@ -51,7 +52,7 @@ def uji(a) -> None:
             target = STRATEGI[a.strategi](df, **param)
         except TypeError as e:
             raise ValueError(f"parameter tidak dikenal untuk {a.strategi}: {e}") from None
-        strat.append(jalankan(df, target, **opsi))
+        strat.append(jalankan(df, target, batas=batas, **opsi))
         acuan.append(jalankan(df, beli_tahan(df), **opsi))
     h, b = gabung(strat, jatah), gabung(acuan, jatah)
 
@@ -62,6 +63,9 @@ def uji(a) -> None:
     print(f"{'':<20}{'Strategi':>16}{'Beli & tahan':>16}")
     for n in m:
         print(f"{n:<20}{tulis(n, m[n]):>16}{tulis(n, mb[n]):>16}")
+    if a.stop_loss is not None or a.maks_hari is not None:
+        alasan = h.transaksi.loc[h.transaksi["status"] == "selesai", "alasan"].value_counts()
+        print("\nAlasan jual: " + ", ".join(f"{k} {n}" for k, n in alasan.items()))
     if len(kode) > 1:
         print(f"\n{'Imbal hasil per saham':<20}")
         for k, x, y in zip(kode, strat, acuan):
@@ -90,6 +94,8 @@ def main() -> int:
     j.add_argument("kode", nargs="+")
     j.add_argument("--strategi", choices=STRATEGI, default="sma")
     j.add_argument("--param", nargs="*", default=[], metavar="NAMA=ANGKA")
+    j.add_argument("--stop-loss", type=float, help="persen rugi dari harga beli, mis. 10")
+    j.add_argument("--maks-hari", type=int, help="batas lama pegang dalam hari bursa")
     j.add_argument("--mulai", help="YYYY-MM-DD")
     j.add_argument("--akhir", help="YYYY-MM-DD")
     j.add_argument("--modal", type=float, default=100_000_000)
