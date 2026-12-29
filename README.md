@@ -24,12 +24,27 @@ Semua opsi: `python -m backtest uji --help`.
 | `sma` | Pegang selama rata-rata cepat di atas rata-rata lambat | `cepat=20 lambat=100` |
 | `breakout` | Beli di atas tertinggi N hari, jual di bawah terendah M hari | `masuk=55 keluar=20` |
 | `rsi` | Beli saat RSI rendah, jual setelah pulih | `periode=14 bawah=30 atas=55` |
+| `rsi_tren` | Seperti `rsi`, tetapi hanya membeli di atas rata-rata `tren` hari | `periode=14 bawah=35 atas=65 tren=200` |
 
 Ubah parameter dengan, misalnya, `--param cepat=10 lambat=50`. Strategi baru: tambahkan fungsi di
 `backtest/strategi.py` dan daftarkan di `STRATEGI`.
 
 Data sendiri bisa ditaruh di `data/KODE.csv` dengan kolom `date,open,high,low,close,volume` dan
 `dividend` (opsional). Harga harus sudah disesuaikan untuk stock split, tetapi tidak untuk dividen.
+
+### Uji filter tren
+
+Parameter `rsi_tren` dipilih dari 12 kombinasi pada 2015–2020 (Sharpe tertinggi dengan bunga 0, minimal
+20 transaksi), lalu diuji sekali pada 2021–2026. Saham: BBCA, BBRI, BMRI, TLKM, ASII, UNVR.
+
+| 2021–2026 | CAGR | Drawdown maks | Waktu di pasar |
+|---|---|---|---|
+| `rsi_tren` | 2,1% | -13,3% | 26,3% |
+| `rsi` 35/65 tanpa filter | 4,1% | -24,4% | 54,6% |
+| `rsi` bawaan 30/55 | 4,9% | -12,6% | 19,1% |
+| Beli & tahan | 1,3% | -34,4% | 100% |
+
+Filter menurunkan drawdown, tetapi juga imbal hasil; tidak ada bukti bahwa ia lebih baik daripada `rsi` bawaan.
 
 ## Asumsi
 

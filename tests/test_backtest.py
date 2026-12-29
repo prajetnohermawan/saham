@@ -83,14 +83,23 @@ def test_drawdown():
 @pytest.mark.parametrize("nama", strategi.STRATEGI)
 def test_strategi_tidak_mengintip_masa_depan(nama):
     acak = np.random.default_rng(1)
-    c = 1000 * np.exp(np.cumsum(acak.normal(0, 0.03, 500)))
+    c = 1000 * np.exp(np.cumsum(acak.normal(0, 0.03, 2000)))
     df = data(c)
     penuh = strategi.STRATEGI[nama](df)
     assert penuh.any() and not penuh.all()
-    for n in (150, 300, 450):
+    for n in (500, 1000, 1500):
         pd.testing.assert_series_equal(
             strategi.STRATEGI[nama](df.iloc[:n]), penuh.iloc[:n], check_freq=False
         )
+
+
+def test_rsi_tren_hanya_membeli_di_atas_rata_rata():
+    acak = np.random.default_rng(1)
+    df = data(1000 * np.exp(np.cumsum(acak.normal(0, 0.03, 2000))))
+    p = strategi.rsi_tren(df, bawah=40, tren=100)
+    masuk = p & ~p.shift(1, fill_value=False)
+    assert masuk.any()
+    assert (df["close"] > df["close"].rolling(100).mean())[masuk].all()
 
 
 def test_gabung_saham_dengan_tanggal_mulai_berbeda():

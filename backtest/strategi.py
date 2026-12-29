@@ -28,12 +28,28 @@ def breakout(df: pd.DataFrame, masuk: int = 55, keluar: int = 20) -> pd.Series:
 
 def rsi(df: pd.DataFrame, periode: int = 14, bawah: float = 30, atas: float = 55) -> pd.Series:
     """Beli saat RSI (Wilder) jenuh jual, jual setelah pulih."""
-    d = df["close"].diff()
+    nilai = _nilai_rsi(df["close"], periode)
+    return _tahan(nilai < bawah, nilai > atas)
+
+
+def rsi_tren(
+    df: pd.DataFrame, periode: int = 14, bawah: float = 35, atas: float = 65, tren: int = 200
+) -> pd.Series:
+    """Seperti `rsi`, tetapi hanya membeli saat harga di atas rata-rata `tren` hari.
+
+    Filter hanya menyaring pembelian; posisi yang sudah ada tetap dijual lewat RSI.
+    """
+    nilai = _nilai_rsi(df["close"], periode)
+    naik = df["close"] > df["close"].rolling(tren).mean()
+    return _tahan((nilai < bawah) & naik, nilai > atas)
+
+
+def _nilai_rsi(harga: pd.Series, periode: int) -> pd.Series:
+    d = harga.diff()
     opsi = dict(alpha=1 / periode, min_periods=periode, adjust=False)
     naik = d.clip(lower=0).ewm(**opsi).mean()
     turun = (-d.clip(upper=0)).ewm(**opsi).mean()
-    nilai = 100 * naik / (naik + turun)
-    return _tahan(nilai < bawah, nilai > atas)
+    return 100 * naik / (naik + turun)
 
 
 def _tahan(beli: pd.Series, jual: pd.Series) -> pd.Series:
@@ -43,4 +59,4 @@ def _tahan(beli: pd.Series, jual: pd.Series) -> pd.Series:
     return posisi.ffill().fillna(0.0) == 1.0
 
 
-STRATEGI = {"sma": sma, "breakout": breakout, "rsi": rsi}
+STRATEGI = {"sma": sma, "breakout": breakout, "rsi": rsi, "rsi_tren": rsi_tren}
