@@ -29,7 +29,15 @@ Semua opsi: `python -m backtest uji --help`.
 Ubah parameter dengan, misalnya, `--param cepat=10 lambat=50`. Strategi baru: tambahkan fungsi di
 `backtest/strategi.py` dan daftarkan di `STRATEGI`.
 
-Batas rugi dan lama pegang bisa dipasang pada semua strategi dengan `--stop-loss 10` (persen) dan
+Strategi momentum membandingkan saham satu sama lain, jadi punya perintah sendiri. Tiap akhir bulan ia
+memilih saham dengan imbal hasil 12 bulan terkuat (tanpa bulan terakhir) dan menggantinya di pembukaan
+berikutnya:
+
+```bash
+python -m backtest momentum BBCA BBRI BMRI TLKM ASII UNVR --jumlah 3 --mulai 2015-01-01
+```
+
+Batas rugi dan lama pegang bisa dipasang pada semua strategi `uji` dengan `--stop-loss 10` (persen) dan
 `--maks-hari 40` (hari bursa). Keduanya dicek saat penutupan dan dieksekusi di pembukaan berikutnya,
 jadi rugi nyata bisa melebihi batas. Saham baru dibeli lagi setelah muncul sinyal baru. Beli & tahan
 sebagai pembanding tidak memakai batas ini.
@@ -64,10 +72,25 @@ Kelompok 3 belum pernah dipakai sebelumnya. Tiap sel: CAGR / drawdown maks.
 
 Stop loss memangkas drawdown, tetapi menurunkan imbal hasil di ketiga kelompok.
 
+### Uji momentum
+
+5 terkuat dari 18 saham di atas, riwayat 252 hari, 21 hari terakhir diabaikan; aturan ditetapkan
+sebelum pengujian. Tiap sel: CAGR / drawdown maks.
+
+| Periode | Momentum | Beli & tahan 18 saham |
+|---|---|---|
+| 2015–2020 | 2,6% / -51,4% | 5,1% / -38,4% |
+| 2021–2026 | -0,3% / -39,2% | 0,7% / -23,5% |
+| 2015–2026 | 1,3% / -51,4% | 3,1% / -38,4% |
+
+Dari 6 variasi (3/5/8 saham, riwayat 126/252 hari), 5 kalah dari beli & tahan. CAGR berkisar dari
+0,0% sampai 7,7% tanpa pola yang konsisten, jadi variasi terbaik tidak bisa dipercaya.
+
 ## Asumsi
 
 - Sinyal dihitung saat penutupan dan dieksekusi di pembukaan hari bursa berikutnya.
-- Pembelian dalam kelipatan lot (100 lembar). Modal dibagi rata, dan tiap saham memakai jatahnya sendiri.
+- Pembelian dalam kelipatan lot (100 lembar). Pada `uji`, modal dibagi rata dan tiap saham
+  memakai jatahnya sendiri. Pada `momentum`, semua saham berbagi satu kas dan bobotnya tidak disetel ulang.
 - Biaya beli 0,15%, biaya jual 0,25% (termasuk PPh 0,1%), slippage 1 fraksi harga per transaksi.
 - Dividen dipotong pajak 10% dan masuk sebagai kas pada ex-date.
 

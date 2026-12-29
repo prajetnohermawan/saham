@@ -51,6 +51,21 @@ KOLOM = [
 ]
 
 
+def jumlah_lembar(kas: float, harga: float, biaya: Biaya) -> int:
+    """Lembar terbanyak (kelipatan lot) yang terbeli, termasuk komisi."""
+    return math.floor(kas / (harga * (1 + biaya.beli) * LOT)) * LOT
+
+
+def baris_transaksi(posisi: dict, tgl, harga: float, ongkos: float, status: str, alasan: str) -> dict:
+    modal_beli = posisi["lembar"] * posisi["harga_beli"]
+    total_biaya = posisi["biaya"] + ongkos
+    laba = posisi["lembar"] * harga - modal_beli + posisi["dividen"] - total_biaya
+    return {
+        **posisi, "tgl_jual": tgl, "harga_jual": harga, "biaya": total_biaya, "laba": laba,
+        "laba_pct": laba / (modal_beli + posisi["biaya"]), "status": status, "alasan": alasan,
+    }
+
+
 def jalankan(
     df: pd.DataFrame,
     target: pd.Series,
@@ -81,16 +96,6 @@ def jalankan(
     hari = 0
     ekuitas, dipegang, transaksi = [], [], []
 
-    def tutup(tgl, harga, ongkos, status, alasan):
-        modal_beli = posisi["lembar"] * posisi["harga_beli"]
-        total_biaya = posisi["biaya"] + ongkos
-        laba = posisi["lembar"] * harga - modal_beli + posisi["dividen"] - total_biaya
-        transaksi.append({
-            **posisi, "tgl_jual": tgl, "harga_jual": harga, "biaya": total_biaya,
-            "laba": laba, "laba_pct": laba / (modal_beli + posisi["biaya"]), "status": status,
-            "alasan": alasan,
-        })
-
     for bar, mau in zip(df.itertuples(), perintah):
         if not mau:
             blokir = False
@@ -106,7 +111,7 @@ def jalankan(
             slip = biaya.slip_tick * fraksi(bar.open)
             if mau and not lembar and not blokir:
                 harga = bar.open + slip
-                n = math.floor(kas / (harga * (1 + biaya.beli) * LOT)) * LOT
+                n = jumlah_lembar(kas, harga, biaya)
                 if n:
                     ongkos = n * harga * biaya.beli
                     kas -= n * harga + ongkos
@@ -117,7 +122,9 @@ def jalankan(
                 harga = max(bar.open - slip, 1)
                 ongkos = lembar * harga * biaya.jual
                 kas += lembar * harga - ongkos
-                tutup(bar.Index, harga, ongkos, "selesai", paksa or "sinyal")
+                transaksi.append(
+                    baris_transaksi(posisi, bar.Index, harga, ongkos, "selesai", paksa or "sinyal")
+                )
                 lembar, blokir, paksa = 0, mau, ""
 
         if lembar and not paksa:
@@ -132,7 +139,9 @@ def jalankan(
         dipegang.append(lembar > 0)
 
     if lembar:
-        tutup(df.index[-1], df["close"].iloc[-1], 0.0, "terbuka", "")
+        transaksi.append(
+            baris_transaksi(posisi, df.index[-1], df["close"].iloc[-1], 0.0, "terbuka", "")
+        )
 
     return Hasil(
         pd.Series(ekuitas, index=df.index),
