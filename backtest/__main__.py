@@ -1,4 +1,4 @@
-"""Antarmuka baris perintah: python -m backtest {unduh,uji,momentum}."""
+"""Antarmuka baris perintah: python -m backtest {unduh,uji,momentum,dca}."""
 
 import argparse
 import math
@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import momentum
+from . import dca, momentum
 from .data import baca_csv, unduh
-from .grafik import simpan
+from .grafik import simpan, simpan_dca
 from .mesin import Batas, Biaya, gabung, jalankan
 from .metrik import hitung
 from .strategi import STRATEGI, beli_tahan
@@ -95,6 +95,47 @@ def uji_momentum(a) -> None:
         print(f"\nPeringkat akhir bulan terakhir ({t.date()}): {', '.join(daftar)}")
 
 
+def uji_dca(a) -> None:
+    data = baca(a)
+    panel = dca.siapkan(data)
+    biaya = buat_biaya(a)
+    bunga = a.bunga / 100
+    h = dca.jalankan(panel, a.setoran, biaya, a.mulai, a.akhir)
+    d = dca.deposito(h.setoran, h.nilai.index, bunga)
+    total = h.setoran.reindex(h.nilai.index).fillna(0.0).cumsum()
+    awal, akhir = h.nilai.index[0].date(), h.nilai.index[-1].date()
+    judul = f"DCA Rp{tulis('Nilai akhir', a.setoran)} per bulan pada {len(data)} saham"
+    print(f"\n{judul}  ({awal} s.d. {akhir})\n")
+    print(f"{'':<26}{'Saham':>16}{'Deposito':>16}")
+    baris = [
+        ("Total setoran", *[tulis("Nilai akhir", total.iloc[-1])] * 2),
+        ("Nilai akhir", *(tulis("Nilai akhir", x.iloc[-1]) for x in (h.nilai, d))),
+        ("Untung terhadap setoran", *(tulis("", x.iloc[-1] / total.iloc[-1] - 1) for x in (h.nilai, d))),
+        ("Imbal hasil per tahun", *(tulis("", dca.irr(h.setoran, x.index[-1], x.iloc[-1])) for x in (h.nilai, d))),
+        ("Terendah thd setoran", *(tulis("", min((x / total - 1).min(), 0.0)) for x in (h.nilai, d))),
+    ]
+    for nama, x, y in baris:
+        print(f"{nama:<26}{x:>16}{y:>16}")
+    print(f"\nBiaya beli Rp{tulis('Total biaya', h.biaya)}, sisa kas Rp{tulis('Total biaya', h.kas)}")
+
+    r = dca.bergulir(panel, a.setoran, a.jendela, bunga, biaya, a.mulai, a.akhir)
+    if len(r):
+        q = [tulis("", x) for x in (r["irr"].min(), r["irr"].median(), r["irr"].max())]
+        print(f"\n{len(r)} periode {a.jendela} tahun dengan bulan mulai berbeda:")
+        print(f"  Mengalahkan deposito : {tulis('', r['menang'].mean())}")
+        print(f"  Berakhir rugi        : {tulis('', (r['untung'] < 0).mean())}")
+        print(f"  Imbal hasil per tahun: terburuk {q[0]}, tengah {q[1]}, terbaik {q[2]}")
+
+    a.keluaran.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame({"saham": h.nilai, "deposito": d, "setoran": total}).to_csv(
+        a.keluaran / "dca.csv", index_label="date")
+    pd.DataFrame({"pembelian": h.beli, "lembar": h.lembar}).to_csv(
+        a.keluaran / "dca_saham.csv", index_label="kode")
+    r.to_csv(a.keluaran / "dca_bergulir.csv", index=False)
+    simpan_dca(a.keluaran / "dca.png", h.nilai, d, total, judul)
+    print(f"\nTersimpan di {a.keluaran}/: dca.png, dca.csv, dca_saham.csv, dca_bergulir.csv")
+
+
 def lapor(a, judul: str, h, b) -> None:
     m, mb = (hitung(x, a.modal, a.bunga / 100) for x in (h, b))
     awal, akhir = h.ekuitas.index[0].date(), h.ekuitas.index[-1].date()
@@ -125,12 +166,11 @@ def main() -> int:
     umum.add_argument("kode", nargs="+")
     umum.add_argument("--mulai", help="YYYY-MM-DD")
     umum.add_argument("--akhir", help="YYYY-MM-DD")
-    umum.add_argument("--modal", type=float, default=100_000_000)
     umum.add_argument("--fee-beli", type=float, default=0.15, help="persen")
     umum.add_argument("--fee-jual", type=float, default=0.25, help="persen, termasuk PPh 0,1%%")
     umum.add_argument("--slip", type=int, default=1, help="slippage dalam fraksi harga")
     umum.add_argument("--pajak-dividen", type=float, default=10, help="persen")
-    umum.add_argument("--bunga", type=float, default=5, help="bunga bebas risiko untuk Sharpe, persen")
+    umum.add_argument("--bunga", type=float, default=5, help="bunga deposito/bebas risiko sebelum pajak, persen")
     umum.add_argument("--data", type=Path, default=Path("data"))
     umum.add_argument("--keluaran", type=Path, default=Path("hasil"))
 
@@ -145,13 +185,20 @@ def main() -> int:
     q.add_argument("--lihat", type=int, default=252, help="panjang riwayat dalam hari bursa")
     q.add_argument("--lewati", type=int, default=21, help="hari terakhir yang diabaikan")
 
+    for x in (j, q):
+        x.add_argument("--modal", type=float, default=100_000_000)
+
+    c = sub.add_parser("dca", parents=[umum], help="menabung saham rutin tiap bulan vs deposito")
+    c.add_argument("--setoran", type=float, default=5_000_000, help="rupiah per bulan")
+    c.add_argument("--jendela", type=int, default=5, help="panjang periode bergulir dalam tahun")
+
     a = p.parse_args()
     try:
         if a.perintah == "unduh":
             for k in a.kode:
                 print("Tersimpan:", unduh(k.upper(), a.data))
         else:
-            {"uji": uji, "momentum": uji_momentum}[a.perintah](a)
+            {"uji": uji, "momentum": uji_momentum, "dca": uji_dca}[a.perintah](a)
     except (ValueError, OSError) as e:
         print(f"Galat: {e}", file=sys.stderr)
         return 1

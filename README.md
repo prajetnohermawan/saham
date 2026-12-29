@@ -37,6 +37,16 @@ berikutnya:
 python -m backtest momentum BBCA BBRI BMRI TLKM ASII UNVR --jumlah 3 --mulai 2015-01-01
 ```
 
+Simulasi menabung saham rutin tiap bulan (DCA), dibandingkan dengan deposito:
+
+```bash
+python -m backtest dca BBCA BBRI BMRI TLKM ASII UNVR --setoran 5000000 --mulai 2015-01-01
+```
+
+Pembelian dilakukan di hari bursa pertama tiap bulan, dibagi rata dalam rupiah, tanpa pernah menjual.
+Sisa kas dan dividen dipakai bulan berikutnya. `--bunga` mengatur bunga deposito sebelum pajak 20%, dan
+`--jendela` mengatur panjang periode bergulir.
+
 Batas rugi dan lama pegang bisa dipasang pada semua strategi `uji` dengan `--stop-loss 10` (persen) dan
 `--maks-hari 40` (hari bursa). Keduanya dicek saat penutupan dan dieksekusi di pembukaan berikutnya,
 jadi rugi nyata bisa melebihi batas. Saham baru dibeli lagi setelah muncul sinyal baru. Beli & tahan
@@ -86,6 +96,22 @@ sebelum pengujian. Tiap sel: CAGR / drawdown maks.
 Dari 6 variasi (3/5/8 saham, riwayat 126/252 hari), 5 kalah dari beli & tahan. CAGR berkisar dari
 0,0% sampai 7,7% tanpa pola yang konsisten, jadi variasi terbaik tidak bisa dipercaya.
 
+### Uji DCA
+
+Rp5 juta per bulan ke 18 saham di atas, deposito 5% sebelum pajak (4% bersih).
+
+| | Saham | Deposito |
+|---|---|---|
+| Imbal hasil per tahun (IRR), 2015–2026 | 2,3% | 4,0% |
+| Nilai terendah terhadap total setoran | -28,4% | 0% |
+
+| Periode bergulir | Mengalahkan deposito | Berakhir rugi | Terburuk / tengah / terbaik per tahun |
+|---|---|---|---|
+| 5 tahun (84 periode) | 61,9% | 16,7% | -6,0% / 5,1% / 9,5% |
+| 10 tahun (24 periode) | 58,3% | 0% | 0,3% / 4,8% / 6,6% |
+
+Periode bergulir saling tumpang tindih, jadi bukti sebenarnya jauh lebih sedikit daripada jumlahnya.
+
 ## Asumsi
 
 - Sinyal dihitung saat penutupan dan dieksekusi di pembukaan hari bursa berikutnya.
@@ -96,6 +122,7 @@ Dari 6 variasi (3/5/8 saham, riwayat 126/252 hari), 5 kalah dari beli & tahan. C
 
 ## Keterbatasan
 
+- Bunga deposito dianggap tetap sepanjang periode, padahal kenyataannya berubah-ubah.
 - Kas menganggur tidak berbunga. Ini merugikan strategi yang jarang berada di pasar.
 - Dividen pada beli & tahan tidak dibelikan saham lagi.
 - Pembukaan yang terkunci di batas auto rejection tetap dianggap bisa dieksekusi.
